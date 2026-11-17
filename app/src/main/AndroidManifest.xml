@@ -21,6 +21,18 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity
+            android:name=".MakeBookingActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".BookingsActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".ManagerAllBookings"
+            android:exported="false" />
+        <activity android:name=".HomeActivity" />
     </application>
 
 </manifest>
