@@ -3,9 +3,15 @@ package com.example.mobile_booking_application;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Bundle;
-import android.view.MenuItem;
+import android.view.View;
+import android.widget.TextView;
 
+import androidx.appcompat.app.ActionBarDrawerToggle;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.graphics.Insets;
+import androidx.core.view.GravityCompat;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
 
 import com.google.android.material.appbar.MaterialToolbar;
@@ -19,6 +25,7 @@ public class HomeActivity extends AppCompatActivity {
     MaterialToolbar toolbar;
 
     String userRole;
+    String userId;
 
     // Load home page
     @Override
@@ -31,14 +38,34 @@ public class HomeActivity extends AppCompatActivity {
         navigationView = findViewById(R.id.navigation_view);
         toolbar = findViewById(R.id.toolbar);
 
-        // Get the logged-in user's role
+        // Ensure top toolbar does not collide with system status bar
+        ViewCompat.setOnApplyWindowInsetsListener(drawerLayout, (v, insets) -> {
+            Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom);
+            return insets;
+        });
+
+        // Get the logged-in user's role and ID
         SharedPreferences preferences =
                 getSharedPreferences("OfficeBookingPrefs", MODE_PRIVATE);
 
         userRole = getIntent().getStringExtra("USER_ROLE");
-
         if (userRole == null) {
             userRole = preferences.getString("USER_ROLE", "Employee");
+        }
+
+        userId = getIntent().getStringExtra("USER_ID");
+        if (userId == null) {
+            userId = preferences.getString("USER_ID", "user1");
+        }
+
+        // Display user role in navigation header
+        View headerView = navigationView.getHeaderView(0);
+        if (headerView != null) {
+            TextView tvUserRole = headerView.findViewById(R.id.nav_user_role);
+            if (tvUserRole != null) {
+                tvUserRole.setText(getString(R.string.user_role_format, userRole));
+            }
         }
 
         // Show or hide Manager options
@@ -52,11 +79,20 @@ public class HomeActivity extends AppCompatActivity {
                 .findItem(R.id.nav_cancel_bookings)
                 .setVisible(isManager);
 
+        // Configure ActionBarDrawerToggle for smooth navigation drawer integration
+        ActionBarDrawerToggle toggle = new ActionBarDrawerToggle(
+                this,
+                drawerLayout,
+                toolbar,
+                R.string.navigation_drawer_open,
+                R.string.navigation_drawer_close
+        );
+        drawerLayout.addDrawerListener(toggle);
+        toggle.syncState();
+
         // Open drawer when menu icon is clicked
         toolbar.setNavigationOnClickListener(v ->
-                drawerLayout.openDrawer(
-                        androidx.core.view.GravityCompat.START
-                )
+                drawerLayout.openDrawer(GravityCompat.START)
         );
 
         // Handle menu selections
@@ -107,6 +143,7 @@ public class HomeActivity extends AppCompatActivity {
         Intent intent = new Intent(HomeActivity.this, destination);
 
         intent.putExtra("USER_ROLE", userRole);
+        intent.putExtra("USER_ID", userId);
 
         startActivity(intent);
 
