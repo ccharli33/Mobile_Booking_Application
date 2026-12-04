@@ -27,7 +27,7 @@
             app:navigationIcon="@drawable/ic_menu"
             app:navigationIconTint="#FFFFFF" />
 
-        <ScrollView
+        <androidx.core.widget.NestedScrollView
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:fillViewport="true">
@@ -255,7 +255,7 @@
                     android:paddingBottom="20dp"/>
 
             </LinearLayout>
-        </ScrollView>
+        </androidx.core.widget.NestedScrollView>
 
     </LinearLayout>
 

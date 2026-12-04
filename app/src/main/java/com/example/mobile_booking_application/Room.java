@@ -1,4 +1,3 @@
-
 package com.example.mobile_booking_application;
 
 public class Room {
@@ -49,5 +48,10 @@ public class Room {
     // Check availability
     public boolean isAvailable() {
         return available;
+    }
+
+    // Set availability
+    public void setAvailable(boolean available) {
+        this.available = available;
     }
 }

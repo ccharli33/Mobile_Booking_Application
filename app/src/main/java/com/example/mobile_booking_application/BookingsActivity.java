@@ -1,226 +1,191 @@
 package com.example.mobile_booking_application;
 
-
-import android.app.DatePickerDialog;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.database.Cursor;
 import android.os.Bundle;
-import android.widget.ArrayAdapter;
-import android.widget.AutoCompleteTextView;
+import android.view.View;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.appcompat.app.ActionBarDrawerToggle;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.graphics.Insets;
+import androidx.core.view.GravityCompat;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.google.android.material.button.MaterialButton;
-import com.google.android.material.textfield.TextInputEditText;
+import com.google.android.material.appbar.MaterialToolbar;
+import com.google.android.material.navigation.NavigationView;
 
 import java.util.ArrayList;
-import java.util.Calendar;
-import java.util.List;
-import java.util.Locale;
 
 public class BookingsActivity extends AppCompatActivity {
 
-    TextInputEditText etBookingDate;
-    AutoCompleteTextView spStartTime, spEndTime, spRoomType;
+    DrawerLayout drawerLayout;
+    NavigationView navigationView;
+    MaterialToolbar toolbar;
 
-    RecyclerView rvAvailableRooms;
-    TextView tvRoomCount;
-    MaterialButton btnSearchRooms;
+    RecyclerView rvMyBookings;
+    TextView tvEmptyBookings;
 
-    ArrayList<Room> allRooms = new ArrayList<>();
-    RoomAdapter roomAdapter;
+    private DatabaseActivity dbHelper;
+    private String currentUserId;
+    private String userRole;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_bookings);
 
-        etBookingDate = findViewById(R.id.etBookingDate);
-        spStartTime = findViewById(R.id.spStartTime);
-        spEndTime = findViewById(R.id.spEndTime);
-        spRoomType = findViewById(R.id.spRoomType);
+        SharedPreferences preferences =
+                getSharedPreferences("OfficeBookingPrefs", MODE_PRIVATE);
 
-        rvAvailableRooms = findViewById(R.id.rvAvailableRooms);
-        tvRoomCount = findViewById(R.id.tvRoomCount);
-        btnSearchRooms = findViewById(R.id.btnSearchRooms);
+        userRole = getIntent().getStringExtra("USER_ROLE");
+        if (userRole == null) {
+            userRole = preferences.getString("USER_ROLE", "Employee");
+        }
 
-        rvAvailableRooms.setLayoutManager(
-                new LinearLayoutManager(this));
+        currentUserId = getIntent().getStringExtra("USER_ID");
+        if (currentUserId == null || currentUserId.isEmpty()) {
+            currentUserId = preferences.getString("USER_ID", "user1");
+        }
 
-        setupDropdowns();
-        setupDatePicker();
-        loadDummyRooms();
+        // Connect drawer and toolbar
+        drawerLayout = findViewById(R.id.drawer_layout);
+        navigationView = findViewById(R.id.navigation_view);
+        toolbar = findViewById(R.id.toolbar);
 
-        roomAdapter = new RoomAdapter(new ArrayList<>(allRooms));
-        rvAvailableRooms.setAdapter(roomAdapter);
+        if (drawerLayout != null) {
+            ViewCompat.setOnApplyWindowInsetsListener(drawerLayout, (v, insets) -> {
+                Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+                v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom);
+                return insets;
+            });
+        }
 
-        updateRoomCount(allRooms.size());
+        if (drawerLayout != null && toolbar != null && navigationView != null) {
+            boolean isManager = userRole.equalsIgnoreCase("Manager");
 
-        btnSearchRooms.setOnClickListener(v -> searchRooms());
-    }
+            navigationView.getMenu()
+                    .findItem(R.id.nav_all_bookings)
+                    .setVisible(isManager);
 
-    private void setupDropdowns() {
+            navigationView.getMenu()
+                    .findItem(R.id.nav_cancel_bookings)
+                    .setVisible(isManager);
 
-        String[] times = {
-                "08:00", "09:00", "10:00", "11:00",
-                "12:00", "13:00", "14:00", "15:00",
-                "16:00", "17:00", "18:00"
-        };
+            View headerView = navigationView.getHeaderView(0);
+            if (headerView != null) {
+                TextView tvUserRole = headerView.findViewById(R.id.nav_user_role);
+                if (tvUserRole != null) {
+                    tvUserRole.setText(getString(R.string.user_role_format, userRole));
+                }
+            }
 
-        String[] roomTypes = {
-                "All Rooms",
-                "Meeting Room",
-                "Seminar Room"
-        };
+            ActionBarDrawerToggle toggle = new ActionBarDrawerToggle(
+                    this, drawerLayout, toolbar,
+                    R.string.navigation_drawer_open,
+                    R.string.navigation_drawer_close
+            );
+            drawerLayout.addDrawerListener(toggle);
+            toggle.syncState();
 
-        setDropdown(spStartTime, times);
-        setDropdown(spEndTime, times);
-        setDropdown(spRoomType, roomTypes);
-
-        spRoomType.setText("All Rooms", false);
-        spStartTime.setText("09:00", false);
-        spEndTime.setText("10:00", false);
-    }
-
-    private void setDropdown(
-            AutoCompleteTextView view, String[] items) {
-
-        ArrayAdapter<String> adapter =
-                new ArrayAdapter<>(
-                        this,
-                        android.R.layout.simple_dropdown_item_1line,
-                        items
-                );
-
-        view.setAdapter(adapter);
-        view.setOnClickListener(v -> view.showDropDown());
-    }
-
-    private void setupDatePicker() {
-
-        etBookingDate.setOnClickListener(v -> {
-
-            Calendar calendar = Calendar.getInstance();
-
-            DatePickerDialog dialog = new DatePickerDialog(
-                    this,
-                    (view, year, month, day) -> {
-
-                        String date = String.format(
-                                Locale.UK,
-                                "%02d/%02d/%04d",
-                                day, month + 1, year
-                        );
-
-                        etBookingDate.setText(date);
-                    },
-                    calendar.get(Calendar.YEAR),
-                    calendar.get(Calendar.MONTH),
-                    calendar.get(Calendar.DAY_OF_MONTH)
+            toolbar.setNavigationOnClickListener(v ->
+                    drawerLayout.openDrawer(GravityCompat.START)
             );
 
-            dialog.getDatePicker().setMinDate(
-                    System.currentTimeMillis() - 1000
-            );
+            navigationView.setNavigationItemSelectedListener(item -> {
+                int id = item.getItemId();
 
-            dialog.show();
-        });
+                if (id == R.id.nav_home) {
+                    openPage(HomeActivity.class);
+                } else if (id == R.id.nav_make_booking) {
+                    openPage(MakeBookingActivity.class);
+                } else if (id == R.id.nav_my_bookings) {
+                    drawerLayout.closeDrawers();
+                } else if (id == R.id.nav_all_bookings && isManager) {
+                    openPage(ManagerAllBookings.class);
+                } else if (id == R.id.nav_logout) {
+                    preferences.edit().clear().apply();
+                    Intent intent = new Intent(BookingsActivity.this, MainActivity.class);
+                    intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                    startActivity(intent);
+                    finish();
+                }
+                return true;
+            });
+        }
+
+        dbHelper = new DatabaseActivity(this);
+
+        rvMyBookings = findViewById(R.id.rvMyBookings);
+        tvEmptyBookings = findViewById(R.id.tvEmptyBookings);
+
+        rvMyBookings.setLayoutManager(new LinearLayoutManager(this));
+
+        loadUserBookings();
     }
 
-    private void loadDummyRooms() {
-
-        allRooms.clear();
-
-        allRooms.add(new Room(
-                1,
-                "Seminar Room 1",
-                "First Floor • East Wing",
-                "Conference Room", 12, true));
-
-        allRooms.add(new Room(
-                2,
-                "Seminar Room 2",
-                "Second Floor • West Wing",
-                "Meeting Room", 8, true));
-
-        allRooms.add(new Room(
-                3,
-                "Meeting Room 1",
-                "Ground Floor • Main Building",
-                "Training Room", 20, true));
-
-        allRooms.add(new Room(
-                4,
-                "Meeting Room 2",
-                "First Floor • North Wing",
-                "Private Office", 2, true));
-
-        allRooms.add(new Room(
-                5,
-                "Meeting Room 3",
-                "Second Floor • East Wing",
-                "Meeting Room", 6, true));
+    private void openPage(Class<?> destination) {
+        Intent intent = new Intent(BookingsActivity.this, destination);
+        intent.putExtra("USER_ROLE", userRole);
+        intent.putExtra("USER_ID", currentUserId);
+        startActivity(intent);
+        if (drawerLayout != null) {
+            drawerLayout.closeDrawers();
+        }
     }
 
-    private void searchRooms() {
+    private void loadUserBookings() {
+        ArrayList<UserBooking> userBookings = new ArrayList<>();
+        Cursor cursor = dbHelper.getUserBookings(currentUserId);
 
-        String date = etBookingDate.getText().toString();
-        String start = spStartTime.getText().toString();
-        String end = spEndTime.getText().toString();
-        String type = spRoomType.getText().toString();
+        if (cursor != null) {
+            try {
+                int bIdIdx = cursor.getColumnIndex("booking_id");
+                int uIdIdx = cursor.getColumnIndex("user_id");
+                int dateIdx = cursor.getColumnIndex("booking_date");
+                int timeIdx = cursor.getColumnIndex("booking_time");
+                int rIdIdx = cursor.getColumnIndex("room_id");
+                int nameIdx = cursor.getColumnIndex("room_name");
 
-        if (date.isEmpty()) {
-            etBookingDate.setError("Please select a date");
-            return;
-        }
+                while (cursor.moveToNext()) {
+                    int bookingId = bIdIdx != -1 ? cursor.getInt(bIdIdx) : 0;
+                    String userId = uIdIdx != -1 ? cursor.getString(uIdIdx) : currentUserId;
+                    String date = dateIdx != -1 ? cursor.getString(dateIdx) : "";
+                    String time = timeIdx != -1 ? cursor.getString(timeIdx) : "";
+                    int roomId = rIdIdx != -1 ? cursor.getInt(rIdIdx) : 0;
+                    String roomName = nameIdx != -1 ? cursor.getString(nameIdx) : "Room";
 
-        if (start.isEmpty() || end.isEmpty()) {
-            Toast.makeText(this,
-                    "Please select start and end times",
-                    Toast.LENGTH_SHORT).show();
-            return;
-        }
-
-        if (start.compareTo(end) >= 0) {
-            Toast.makeText(this,
-                    "End time must be after start time",
-                    Toast.LENGTH_SHORT).show();
-            return;
-        }
-
-        ArrayList<Room> filteredRooms = new ArrayList<>();
-
-        for (Room room : allRooms) {
-
-            boolean matchesType =
-                    type.equals("All Rooms") ||
-                            room.getType().equals(type);
-
-            // Dummy availability:
-            // All rooms are currently considered available.
-            if (matchesType && room.isAvailable()) {
-                filteredRooms.add(room);
+                    userBookings.add(new UserBooking(bookingId, userId, date, time, roomId, roomName));
+                }
+            } finally {
+                cursor.close();
             }
         }
 
-        roomAdapter = new RoomAdapter(filteredRooms);
-        rvAvailableRooms.setAdapter(roomAdapter);
+        if (userBookings.isEmpty()) {
+            tvEmptyBookings.setVisibility(View.VISIBLE);
+            rvMyBookings.setVisibility(View.GONE);
+        } else {
+            tvEmptyBookings.setVisibility(View.GONE);
+            rvMyBookings.setVisibility(View.VISIBLE);
 
-        updateRoomCount(filteredRooms.size());
+            UserBookingAdapter adapter = new UserBookingAdapter(userBookings, booking -> {
+                int deleted = dbHelper.deleteBooking(booking.getBookingId(), currentUserId);
+                if (deleted > 0) {
+                    Toast.makeText(BookingsActivity.this, "Booking canceled", Toast.LENGTH_SHORT).show();
+                    loadUserBookings();
+                } else {
+                    Toast.makeText(BookingsActivity.this, "Failed to cancel booking", Toast.LENGTH_SHORT).show();
+                }
+            });
 
-        if (filteredRooms.isEmpty()) {
-            Toast.makeText(this,
-                    "No available rooms found",
-                    Toast.LENGTH_SHORT).show();
+            rvMyBookings.setAdapter(adapter);
         }
     }
-
-    private void updateRoomCount(int count) {
-        tvRoomCount.setText(
-                count + (count == 1 ? " room found" : " rooms found")
-        );
-    }
 }
-

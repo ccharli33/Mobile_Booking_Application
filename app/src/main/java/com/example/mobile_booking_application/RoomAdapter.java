@@ -1,11 +1,10 @@
 package com.example.mobile_booking_application;
 
-
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.TextView;
 import android.widget.Button;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
@@ -14,10 +13,21 @@ import java.util.List;
 
 public class RoomAdapter extends RecyclerView.Adapter<RoomAdapter.RoomViewHolder> {
 
+    public interface OnRoomBookListener {
+        void onBookRoom(Room room);
+    }
+
     private List<Room> roomList;
+    private OnRoomBookListener listener;
 
     public RoomAdapter(List<Room> roomList) {
         this.roomList = roomList;
+        this.listener = null;
+    }
+
+    public RoomAdapter(List<Room> roomList, OnRoomBookListener listener) {
+        this.roomList = roomList;
+        this.listener = listener;
     }
 
     @NonNull
@@ -48,6 +58,11 @@ public class RoomAdapter extends RecyclerView.Adapter<RoomAdapter.RoomViewHolder
         holder.btnBookRoom.setText(
                 room.isAvailable() ? "Book this room" : "Unavailable");
 
+        holder.btnBookRoom.setOnClickListener(v -> {
+            if (listener != null && room.isAvailable()) {
+                listener.onBookRoom(room);
+            }
+        });
     }
 
     @Override
@@ -72,4 +87,3 @@ public class RoomAdapter extends RecyclerView.Adapter<RoomAdapter.RoomViewHolder
         }
     }
 }
-

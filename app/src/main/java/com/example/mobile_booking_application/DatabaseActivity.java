@@ -1,4 +1,3 @@
-
 package com.example.mobile_booking_application;
 
 import android.content.ContentValues;
@@ -7,10 +6,12 @@ import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
 
+import java.util.HashSet;
+
 public class DatabaseActivity extends SQLiteOpenHelper {
 
     private static final String DATABASE_NAME = "OfficeBooking.db";
-    private static final int DATABASE_VERSION = 1;
+    private static final int DATABASE_VERSION = 2;
 
     public DatabaseActivity(Context context) {
         super(context, DATABASE_NAME, null, DATABASE_VERSION);
@@ -25,14 +26,17 @@ public class DatabaseActivity extends SQLiteOpenHelper {
     @Override
     public void onCreate(SQLiteDatabase db) {
 
-        // Create rooms table only if it does not already exist
+        // Create rooms table with detailed fields
         db.execSQL(
                 "CREATE TABLE IF NOT EXISTS rooms (" +
                         "room_id INTEGER PRIMARY KEY AUTOINCREMENT, " +
-                        "room_name TEXT NOT NULL UNIQUE)"
+                        "room_name TEXT NOT NULL UNIQUE, " +
+                        "location TEXT, " +
+                        "type TEXT, " +
+                        "capacity INTEGER)"
         );
 
-        // Create bookings table only if it does not already exist
+        // Create bookings table
         db.execSQL(
                 "CREATE TABLE IF NOT EXISTS bookings (" +
                         "booking_id INTEGER PRIMARY KEY AUTOINCREMENT, " +
@@ -48,22 +52,24 @@ public class DatabaseActivity extends SQLiteOpenHelper {
         insertDefaultRooms(db);
     }
 
-    // Insert default rooms without creating duplicates
+    // Insert default rooms with complete information
     private void insertDefaultRooms(SQLiteDatabase db) {
-
-        insertRoom(db, "Seminar Room 1");
-        insertRoom(db, "Seminar Room 2");
-        insertRoom(db, "Meeting Room 1");
-        insertRoom(db, "Meeting Room 2");
-        insertRoom(db, "Meeting Room 3");
-        insertRoom(db, "Meeting Room 4");
+        insertRoom(db, "Seminar Room 1", "First Floor • East Wing", "Seminar Room", 12);
+        insertRoom(db, "Seminar Room 2", "Second Floor • West Wing", "Seminar Room", 8);
+        insertRoom(db, "Meeting Room 1", "Ground Floor • Main Building", "Meeting Room", 20);
+        insertRoom(db, "Meeting Room 2", "First Floor • North Wing", "Meeting Room", 10);
+        insertRoom(db, "Meeting Room 3", "Second Floor • East Wing", "Meeting Room", 6);
+        insertRoom(db, "Meeting Room 4", "Third Floor • West Wing", "Meeting Room", 15);
     }
 
-    // Insert a room
-    private void insertRoom(SQLiteDatabase db, String roomName) {
+    // Insert a room with details
+    private void insertRoom(SQLiteDatabase db, String roomName, String location, String type, int capacity) {
 
         ContentValues values = new ContentValues();
         values.put("room_name", roomName);
+        values.put("location", location);
+        values.put("type", type);
+        values.put("capacity", capacity);
 
         db.insertWithOnConflict(
                 "rooms",
@@ -77,8 +83,20 @@ public class DatabaseActivity extends SQLiteOpenHelper {
     public void addDefaultRooms() {
 
         SQLiteDatabase db = getWritableDatabase();
-
+        ensureColumnsExist(db);
         insertDefaultRooms(db);
+    }
+
+    private void ensureColumnsExist(SQLiteDatabase db) {
+        try {
+            db.execSQL("ALTER TABLE rooms ADD COLUMN location TEXT;");
+        } catch (Exception ignored) {}
+        try {
+            db.execSQL("ALTER TABLE rooms ADD COLUMN type TEXT;");
+        } catch (Exception ignored) {}
+        try {
+            db.execSQL("ALTER TABLE rooms ADD COLUMN capacity INTEGER;");
+        } catch (Exception ignored) {}
     }
 
     // Add a booking
@@ -94,6 +112,36 @@ public class DatabaseActivity extends SQLiteOpenHelper {
         values.put("room_id", roomId);
 
         return db.insert("bookings", null, values);
+    }
+
+    // Get set of room IDs booked for a given date and time
+    public HashSet<Integer> getBookedRoomIds(String date, String time) {
+        HashSet<Integer> bookedIds = new HashSet<>();
+        SQLiteDatabase db = getReadableDatabase();
+
+        String query = "SELECT room_id FROM bookings WHERE booking_date = ?";
+        String[] args;
+
+        if (time != null && !time.isEmpty()) {
+            query += " AND booking_time = ?";
+            args = new String[]{date, time};
+        } else {
+            args = new String[]{date};
+        }
+
+        Cursor cursor = db.rawQuery(query, args);
+
+        if (cursor != null) {
+            try {
+                int colIndex = cursor.getColumnIndex("room_id");
+                while (cursor.moveToNext()) {
+                    bookedIds.add(cursor.getInt(colIndex));
+                }
+            } finally {
+                cursor.close();
+            }
+        }
+        return bookedIds;
     }
 
     // Retrieve bookings for one user
@@ -118,10 +166,17 @@ public class DatabaseActivity extends SQLiteOpenHelper {
 
         SQLiteDatabase db = getReadableDatabase();
 
-        return db.rawQuery(
-                "SELECT room_id, room_name FROM rooms",
-                null
-        );
+        try {
+            return db.rawQuery(
+                    "SELECT room_id, room_name, location, type, capacity FROM rooms",
+                    null
+            );
+        } catch (Exception e) {
+            return db.rawQuery(
+                    "SELECT room_id, room_name FROM rooms",
+                    null
+            );
+        }
     }
 
     // Delete a booking belonging to a specific user
@@ -143,6 +198,7 @@ public class DatabaseActivity extends SQLiteOpenHelper {
     public void onUpgrade(SQLiteDatabase db,
                           int oldVersion, int newVersion) {
 
-        // Add database migration logic here when the schema changes.
+        ensureColumnsExist(db);
+        insertDefaultRooms(db);
     }
 }

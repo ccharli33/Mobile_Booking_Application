@@ -28,6 +28,7 @@ import com.google.android.material.textfield.TextInputEditText;
 
 import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.HashSet;
 import java.util.Locale;
 
 public class MakeBookingActivity extends AppCompatActivity {
@@ -158,10 +159,8 @@ public class MakeBookingActivity extends AppCompatActivity {
         // Load rooms from SQLite database
         loadRoomsFromDatabase();
 
-        roomAdapter = new RoomAdapter(new ArrayList<>(allRooms));
-        rvAvailableRooms.setAdapter(roomAdapter);
-
-        updateRoomCount(allRooms.size());
+        // Initial setup showing all rooms
+        displayRooms(allRooms);
 
         btnSearchRooms.setOnClickListener(v -> searchRooms());
     }
@@ -187,9 +186,7 @@ public class MakeBookingActivity extends AppCompatActivity {
         String[] roomTypes = {
                 "All Rooms",
                 "Meeting Room",
-                "Conference Room",
-                "Training Room",
-                "Private Office"
+                "Seminar Room"
         };
 
         setDropdown(spStartTime, times);
@@ -255,21 +252,40 @@ public class MakeBookingActivity extends AppCompatActivity {
         if (cursor != null) {
 
             try {
+                int idIdx = cursor.getColumnIndex("room_id");
+                int nameIdx = cursor.getColumnIndex("room_name");
+                int locIdx = cursor.getColumnIndex("location");
+                int typeIdx = cursor.getColumnIndex("type");
+                int capIdx = cursor.getColumnIndex("capacity");
+
                 while (cursor.moveToNext()) {
 
-                    int roomId = cursor.getInt(
-                            cursor.getColumnIndexOrThrow("room_id"));
+                    int roomId = idIdx != -1 ? cursor.getInt(idIdx) : 0;
 
-                    String roomName = cursor.getString(
-                            cursor.getColumnIndexOrThrow("room_name"));
+                    String roomName = nameIdx != -1 ? cursor.getString(nameIdx) : "Room";
 
-                    // Create Room object using database information
+                    String location = (locIdx != -1 && !cursor.isNull(locIdx))
+                            ? cursor.getString(locIdx)
+                            : (roomName.contains("Seminar 1") ? "First Floor • East Wing"
+                            : roomName.contains("Seminar 2") ? "Second Floor • West Wing"
+                            : roomName.contains("1") ? "Ground Floor • Main Building"
+                            : roomName.contains("2") ? "First Floor • North Wing"
+                            : "Second Floor • East Wing");
+
+                    String type = (typeIdx != -1 && !cursor.isNull(typeIdx))
+                            ? cursor.getString(typeIdx)
+                            : (roomName.contains("Seminar") ? "Seminar Room" : "Meeting Room");
+
+                    int capacity = (capIdx != -1 && !cursor.isNull(capIdx))
+                            ? cursor.getInt(capIdx)
+                            : (roomName.contains("1") ? 12 : roomName.contains("2") ? 8 : 10);
+
                     allRooms.add(new Room(
                             roomId,
                             roomName,
-                            "",
-                            roomName,
-                            0,
+                            location,
+                            type,
+                            capacity,
                             true
                     ));
                 }
@@ -277,6 +293,36 @@ public class MakeBookingActivity extends AppCompatActivity {
                 cursor.close();
             }
         }
+    }
+
+    private void displayRooms(ArrayList<Room> roomList) {
+        roomAdapter = new RoomAdapter(roomList, room -> {
+            String date = etBookingDate.getText().toString();
+            String start = spStartTime.getText().toString();
+
+            if (date.isEmpty()) {
+                Toast.makeText(MakeBookingActivity.this,
+                        "Please select a booking date first",
+                        Toast.LENGTH_SHORT).show();
+                return;
+            }
+
+            long bookingId = dbHelper.addBooking(currentUserId, date, start, room.getRoomId());
+            if (bookingId != -1) {
+                Toast.makeText(MakeBookingActivity.this,
+                        "Successfully booked " + room.getName() + " for " + date + " at " + start,
+                        Toast.LENGTH_LONG).show();
+
+                searchRooms();
+            } else {
+                Toast.makeText(MakeBookingActivity.this,
+                        "Failed to book room",
+                        Toast.LENGTH_SHORT).show();
+            }
+        });
+
+        rvAvailableRooms.setAdapter(roomAdapter);
+        updateRoomCount(roomList.size());
     }
 
     private void searchRooms() {
@@ -305,27 +351,29 @@ public class MakeBookingActivity extends AppCompatActivity {
             return;
         }
 
+        HashSet<Integer> bookedRoomIds = dbHelper.getBookedRoomIds(date, start);
+
         ArrayList<Room> filteredRooms = new ArrayList<>();
 
         for (Room room : allRooms) {
 
             boolean matchesType =
                     type.equals("All Rooms") ||
-                            room.getType().equals(type);
+                            room.getType().equalsIgnoreCase(type);
 
-            if (matchesType && room.isAvailable()) {
+            boolean isBooked = bookedRoomIds.contains(room.getRoomId());
+
+            if (matchesType && !isBooked) {
+                room.setAvailable(true);
                 filteredRooms.add(room);
             }
         }
 
-        roomAdapter = new RoomAdapter(filteredRooms);
-        rvAvailableRooms.setAdapter(roomAdapter);
-
-        updateRoomCount(filteredRooms.size());
+        displayRooms(filteredRooms);
 
         if (filteredRooms.isEmpty()) {
             Toast.makeText(this,
-                    "No available rooms found",
+                    "No available rooms found for the selected criteria",
                     Toast.LENGTH_SHORT).show();
         }
     }
