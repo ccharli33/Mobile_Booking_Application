@@ -47,7 +47,7 @@ public class MainActivity extends AppCompatActivity {
 
             btnLogin.setEnabled(false);
 
-            ApiClient.login(username, password, (success, message, userId, foundUsername, userRole) -> {
+            ApiClient.login(MainActivity.this, username, password, (success, message, userId, foundUsername, userRole) -> {
                 runOnUiThread(() -> {
                     btnLogin.setEnabled(true);
                     Toast.makeText(MainActivity.this, message, Toast.LENGTH_SHORT).show();

@@ -73,7 +73,7 @@ public class CreateAccountActivity extends AppCompatActivity {
 
             btnRegister.setEnabled(false);
 
-            ApiClient.register(user, (success, message) -> runOnUiThread(() -> {
+            ApiClient.register(CreateAccountActivity.this, user, (success, message) -> runOnUiThread(() -> {
                 btnRegister.setEnabled(true);
                 Toast.makeText(CreateAccountActivity.this, message, Toast.LENGTH_LONG).show();
 
