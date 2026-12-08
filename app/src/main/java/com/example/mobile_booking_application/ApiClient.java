@@ -18,9 +18,9 @@ import java.util.concurrent.Executors;
 
 public class ApiClient {
 
-    // Coursework API Base URL
+    // Base API URL
     private static final String BASE_URL =
-            "http://10.240.72.28/comp2000/coursework/";
+            "https://6b0ec3479c7de9cee406cde9.mockapi.io/comp2000/v1/";
 
     private static final String STUDENT_ID = "app_database";
 
@@ -35,12 +35,29 @@ public class ApiClient {
         void onResult(boolean success, String message, String userId, String username, String userRole);
     }
 
-    // 1. CREATE STUDENT DATABASE - POST /create_student/{student_id}
+    private static String getFormattedBaseUrl() {
+        String url = BASE_URL.trim();
+        if (!url.endsWith("/")) {
+            url += "/";
+        }
+        return url;
+    }
+
+    private static boolean isMockApi() {
+        return BASE_URL.contains("mockapi.io");
+    }
+
+    // 1. CREATE STUDENT DATABASE (Coursework API only)
     public static void createStudentDatabase(String studentId, ApiCallback callback) {
+        if (isMockApi()) {
+            if (callback != null) callback.onResult(true, "MockAPI active");
+            return;
+        }
+
         executor.execute(() -> {
             HttpURLConnection connection = null;
             try {
-                URL url = new URL(BASE_URL + "create_student/" + studentId);
+                URL url = new URL(getFormattedBaseUrl() + "create_student/" + studentId);
                 connection = (HttpURLConnection) url.openConnection();
                 connection.setRequestMethod("POST");
                 connection.setRequestProperty("Accept", "application/json");
@@ -62,23 +79,20 @@ public class ApiClient {
         });
     }
 
-    // 2. CREATE USER ENTRY - POST /create_user/{student_id}
+    // 2. REGISTER ACCOUNT (POST)
     public static void register(Context context, JSONObject user, ApiCallback callback) {
 
         executor.execute(() -> {
             HttpURLConnection connection = null;
             try {
-                // Ensure student database exists first
-                try {
-                    URL dbUrl = new URL(BASE_URL + "create_student/" + STUDENT_ID);
-                    HttpURLConnection dbConn = (HttpURLConnection) dbUrl.openConnection();
-                    dbConn.setRequestMethod("POST");
-                    dbConn.setConnectTimeout(4000);
-                    dbConn.getResponseCode();
-                    dbConn.disconnect();
-                } catch (Exception ignored) {}
+                String registerEndpoint;
+                if (isMockApi()) {
+                    registerEndpoint = getFormattedBaseUrl() + "user";
+                } else {
+                    registerEndpoint = getFormattedBaseUrl() + "create_user/" + STUDENT_ID;
+                }
 
-                URL url = new URL(BASE_URL + "create_user/" + STUDENT_ID);
+                URL url = new URL(registerEndpoint);
                 connection = (HttpURLConnection) url.openConnection();
 
                 connection.setRequestMethod("POST");
@@ -101,7 +115,7 @@ public class ApiClient {
                         responseCode >= 200 && responseCode < 300,
                         (responseCode == 200 || responseCode == 201)
                                 ? "Account created successfully!"
-                                : "Registration failed. Response code: " + responseCode
+                                : "Registration failed. Server response code: " + responseCode
                 );
 
             } catch (Exception e) {
@@ -113,14 +127,21 @@ public class ApiClient {
         });
     }
 
-    // 3. READ ALL USERS & LOGIN - GET /read_all_users/{student_id}
+    // 3. LOGIN & READ ALL USERS (GET)
     public static void login(Context context, String username, String password, LoginCallback callback) {
 
         executor.execute(() -> {
             HttpURLConnection connection = null;
 
             try {
-                URL url = new URL(BASE_URL + "read_all_users/" + STUDENT_ID);
+                String loginEndpoint;
+                if (isMockApi()) {
+                    loginEndpoint = getFormattedBaseUrl() + "user";
+                } else {
+                    loginEndpoint = getFormattedBaseUrl() + "read_all_users/" + STUDENT_ID;
+                }
+
+                URL url = new URL(loginEndpoint);
                 connection = (HttpURLConnection) url.openConnection();
                 connection.setRequestMethod("GET");
                 connection.setRequestProperty("Accept", "application/json");
@@ -186,12 +207,12 @@ public class ApiClient {
 
                     if (apiUser.equalsIgnoreCase(username) && apiPass.equals(password)) {
                         found = true;
-                        userId = user.optString("user_id");
+                        userId = user.optString("student_id");
                         if (userId.isEmpty()) {
-                            userId = user.optString("id");
+                            userId = user.optString("user_id");
                         }
                         if (userId.isEmpty()) {
-                            userId = user.optString("student_id");
+                            userId = user.optString("id");
                         }
                         if (userId.isEmpty()) {
                             userId = apiUser;
@@ -222,14 +243,21 @@ public class ApiClient {
         });
     }
 
-    // 4. DELETE USER ENTRY - DELETE /delete_user/{student_id}/{user_id}
+    // 4. DELETE ACCOUNT (DELETE)
     public static void deleteAccount(Context context, String userId, String username, ApiCallback callback) {
 
         executor.execute(() -> {
             HttpURLConnection connection = null;
             try {
                 String targetId = (userId != null && !userId.isEmpty()) ? userId : username;
-                URL url = new URL(BASE_URL + "delete_user/" + STUDENT_ID + "/" + targetId);
+                String deleteEndpoint;
+                if (isMockApi()) {
+                    deleteEndpoint = getFormattedBaseUrl() + "user/" + targetId;
+                } else {
+                    deleteEndpoint = getFormattedBaseUrl() + "delete_user/" + STUDENT_ID + "/" + targetId;
+                }
+
+                URL url = new URL(deleteEndpoint);
                 connection = (HttpURLConnection) url.openConnection();
 
                 connection.setRequestMethod("DELETE");
