@@ -30,6 +30,10 @@
             android:exported="false" />
 
         <activity
+            android:name=".DeleteAccountActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".MakeBookingActivity"
             android:exported="false" />
 

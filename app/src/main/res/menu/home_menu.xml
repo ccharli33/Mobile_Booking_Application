@@ -23,10 +23,6 @@
             <item
                 android:id="@+id/nav_all_bookings"
                 android:title="View All Bookings" />
-
-            <item
-                android:id="@+id/nav_cancel_bookings"
-                android:title="Cancel Users' Bookings" />
         </menu>
 
     </item>
@@ -34,5 +30,9 @@
     <item
         android:id="@+id/nav_logout"
         android:title="Log Out" />
+
+    <item
+        android:id="@+id/nav_delete_account"
+        android:title="Delete Account" />
 
 </menu>

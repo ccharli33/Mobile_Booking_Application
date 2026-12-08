@@ -111,10 +111,6 @@ public class HomeActivity extends AppCompatActivity {
                 .findItem(R.id.nav_all_bookings)
                 .setVisible(isManager);
 
-        navigationView.getMenu()
-                .findItem(R.id.nav_cancel_bookings)
-                .setVisible(isManager);
-
         // Configure ActionBarDrawerToggle for smooth navigation drawer integration
         ActionBarDrawerToggle toggle = new ActionBarDrawerToggle(
                 this,
@@ -168,6 +164,10 @@ public class HomeActivity extends AppCompatActivity {
 
                 startActivity(intent);
                 finish();
+            }
+
+            else if (id == R.id.nav_delete_account) {
+                openPage(DeleteAccountActivity.class);
             }
 
             return true;

@@ -74,10 +74,6 @@ public class BookingsActivity extends AppCompatActivity {
                     .findItem(R.id.nav_all_bookings)
                     .setVisible(isManager);
 
-            navigationView.getMenu()
-                    .findItem(R.id.nav_cancel_bookings)
-                    .setVisible(isManager);
-
             View headerView = navigationView.getHeaderView(0);
             if (headerView != null) {
                 TextView tvUserRole = headerView.findViewById(R.id.nav_user_role);
@@ -115,6 +111,8 @@ public class BookingsActivity extends AppCompatActivity {
                     intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
                     startActivity(intent);
                     finish();
+                } else if (id == R.id.nav_delete_account) {
+                    openPage(DeleteAccountActivity.class);
                 }
                 return true;
             });

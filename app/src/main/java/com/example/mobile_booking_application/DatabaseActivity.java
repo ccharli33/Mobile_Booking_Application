@@ -161,6 +161,22 @@ public class DatabaseActivity extends SQLiteOpenHelper {
         );
     }
 
+    // Retrieve all bookings for all users (Manager View)
+    public Cursor getAllBookings() {
+
+        SQLiteDatabase db = getReadableDatabase();
+
+        return db.rawQuery(
+                "SELECT b.booking_id, b.user_id, " +
+                        "b.booking_date, b.booking_time, " +
+                        "b.room_id, r.room_name " +
+                        "FROM bookings b " +
+                        "INNER JOIN rooms r ON b.room_id = r.room_id " +
+                        "ORDER BY b.booking_date, b.booking_time",
+                null
+        );
+    }
+
     // Retrieve all rooms
     public Cursor getAllRooms() {
 
@@ -190,6 +206,20 @@ public class DatabaseActivity extends SQLiteOpenHelper {
                 new String[]{
                         String.valueOf(bookingId),
                         userId
+                }
+        );
+    }
+
+    // Delete any booking by booking_id (Manager Function)
+    public int deleteAnyBooking(int bookingId) {
+
+        SQLiteDatabase db = getWritableDatabase();
+
+        return db.delete(
+                "bookings",
+                "booking_id = ?",
+                new String[]{
+                        String.valueOf(bookingId)
                 }
         );
     }
